@@ -19,9 +19,19 @@ ffi-check:
 
 fmt:
 	find include src tests generated -maxdepth 3 \( -name '*.c' -o -name '*.h' \) -exec clang-format -i --style=LLVM {} +
+	@if command -v ruff >/dev/null 2>&1; then \
+		ruff format --no-cache --line-length 120 tools/*.py; \
+	elif python3 -c "import ruff" >/dev/null 2>&1; then \
+		python3 -m ruff format --no-cache --line-length 120 tools/*.py; \
+	fi
 
 fmt-check:
 	find include src tests generated -maxdepth 3 \( -name '*.c' -o -name '*.h' \) -exec clang-format --dry-run --Werror --style=LLVM {} +
+	@if command -v ruff >/dev/null 2>&1; then \
+		ruff format --no-cache --check --line-length 120 tools/*.py; \
+	elif python3 -c "import ruff" >/dev/null 2>&1; then \
+		python3 -m ruff format --no-cache --check --line-length 120 tools/*.py; \
+	fi
 
 cppcheck:
 	@if command -v cppcheck >/dev/null 2>&1; then \
@@ -42,6 +52,19 @@ doc-check:
 	python3 -B tools/fah_doc_check.py --check-all
 
 lint: fmt-check cppcheck dialect-check doc-check
+	@if command -v ruff >/dev/null 2>&1; then \
+		ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; \
+	elif python3 -c "import ruff" >/dev/null 2>&1; then \
+		python3 -m ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; \
+	fi
+	@if command -v mypy >/dev/null 2>&1; then \
+		mypy --no-incremental --strict tools/*.py; \
+	elif python3 -c "import mypy" >/dev/null 2>&1; then \
+		python3 -m mypy --no-incremental --strict tools/*.py; \
+	fi
+	@if command -v shellcheck >/dev/null 2>&1; then \
+		shellcheck --severity=warning scripts/*.sh; \
+	fi
 	python3 -B tools/fah_lint.py --check-all
 
 test: build

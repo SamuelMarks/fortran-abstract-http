@@ -1,0 +1,17 @@
+# ==============================================================================
+# ruff.toml — Python formatting & lint configuration for fortran-abstract-http
+# Aligns bare `ruff format` and `ruff check` invocations with `.editorconfig`,
+# `.pre-commit-config.yaml`, `Makefile`, and `.github/workflows/ci.yml`.
+# ==============================================================================
+
+line-length = 120
+target-version = "py39"
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "D"]
+ignore = ["D203", "D213"]

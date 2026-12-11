@@ -44,9 +44,7 @@ def main() -> int:
     @return `0` on clean check or conversion, `1` when unexpanded B/S cards remain.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="Verify src/legacy/fah_f60.f"
-    )
+    parser.add_argument("--check", action="store_true", help="Verify src/legacy/fah_f60.f")
     parser.add_argument("input", nargs="?", help="Optional .f3 input deck")
     parser.add_argument("-o", "--output", help="Optional .f output path")
     args = parser.parse_args()

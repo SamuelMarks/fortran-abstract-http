@@ -20,9 +20,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def collect_preceding_fortran_doc(
-    lines: list[str], idx0: int, is_fixed: bool
-) -> list[str]:
+def collect_preceding_fortran_doc(lines: list[str], idx0: int, is_fixed: bool) -> list[str]:
     """Return contiguous preceding `C>` or `!>` doc lines (plus inline `!<` if any).
 
     @param lines Source lines of the Fortran file.
@@ -46,11 +44,7 @@ def collect_preceding_fortran_doc(
                 docs.append(raw[2:].strip())
                 j -= 1
                 continue
-            if (
-                raw.startswith(("C", "c"))
-                and j > 0
-                and lines[j - 1].startswith(("C>", "c>"))
-            ):
+            if raw.startswith(("C", "c")) and j > 0 and lines[j - 1].startswith(("C>", "c>")):
                 j -= 1
                 continue
             break
@@ -74,9 +68,7 @@ def extract_param_names(doc_lines: list[str]) -> list[str]:
     @return Uppercase list of documented `@param` argument names.
     """
     found: list[str] = []
-    param_re = re.compile(
-        r"@param(?:\s*\[[^\]]*\])?\s+([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE
-    )
+    param_re = re.compile(r"@param(?:\s*\[[^\]]*\])?\s+([A-Za-z_][A-Za-z0-9_]*)", re.IGNORECASE)
     for dl in doc_lines:
         for m in param_re.finditer(dl):
             found.append(m.group(1).upper())
@@ -158,17 +150,13 @@ def audit_fixed_fortran(path: pathlib.Path, counts: dict[str, list[int]]) -> lis
                 if darg in doc_params:
                     counts["arg"][0] += 1
                 else:
-                    missing.append(
-                        f"{path}:{i + 1}: missing @param for argument {darg} in {name}"
-                    )
+                    missing.append(f"{path}:{i + 1}: missing @param for argument {darg} in {name}")
             if kind == "FUNCTION":
                 counts["arg"][1] += 1
                 if any("@return" in dl.lower() for dl in doc_lines):
                     counts["arg"][0] += 1
                 else:
-                    missing.append(
-                        f"{path}:{i + 1}: missing @return on FUNCTION {name}"
-                    )
+                    missing.append(f"{path}:{i + 1}: missing @return on FUNCTION {name}")
 
     return missing
 
@@ -274,9 +262,7 @@ def audit_free_fortran(path: pathlib.Path, counts: dict[str, list[int]]) -> list
             if doc_lines and any("@module" in dl.lower() for dl in doc_lines):
                 counts["module"][0] += 1
             else:
-                missing.append(
-                    f"{path}:{i + 1}: missing !> @module docblock on {full_stmt}"
-                )
+                missing.append(f"{path}:{i + 1}: missing !> @module docblock on {full_stmt}")
             continue
 
         if re.match(r"^TYPE\b", ucode) and not re.match(r"^TYPE\s*\(", ucode):
@@ -313,9 +299,7 @@ def audit_free_fortran(path: pathlib.Path, counts: dict[str, list[int]]) -> list
                 missing.append(f"{path}:{i + 1}: undocumented {full_stmt}")
             continue
 
-        if in_type and (
-            "::" in full_stmt or ucode.startswith(("PROCEDURE", "FINAL", "GENERIC"))
-        ):
+        if in_type and ("::" in full_stmt or ucode.startswith(("PROCEDURE", "FINAL", "GENERIC"))):
             counts["member"][1] += 1
             if collect_preceding_fortran_doc(lines, i, is_fixed=False):
                 counts["member"][0] += 1
@@ -350,17 +334,13 @@ def audit_free_fortran(path: pathlib.Path, counts: dict[str, list[int]]) -> list
                     if darg in doc_params:
                         counts["arg"][0] += 1
                     else:
-                        missing.append(
-                            f"{path}:{i + 1}: missing @param for argument {darg} in {pname}"
-                        )
+                        missing.append(f"{path}:{i + 1}: missing @param for argument {darg} in {pname}")
                 if pkind == "FUNCTION":
                     counts["arg"][1] += 1
                     if any("@return" in dl.lower() for dl in doc_lines):
                         counts["arg"][0] += 1
                     else:
-                        missing.append(
-                            f"{path}:{i + 1}: missing @return on FUNCTION {pname}"
-                        )
+                        missing.append(f"{path}:{i + 1}: missing @return on FUNCTION {pname}")
             continue
 
     return missing
@@ -401,9 +381,7 @@ def audit_c_files_and_doxygen_xml(
                     bel = cdef.find("briefdescription")
                     del_el = cdef.find("detaileddescription")
                     btxt = "".join(bel.itertext()).strip() if bel is not None else ""
-                    dtxt = (
-                        "".join(del_el.itertext()).strip() if del_el is not None else ""
-                    )
+                    dtxt = "".join(del_el.itertext()).strip() if del_el is not None else ""
                     if btxt or dtxt:
                         counts["class"][0] += 1
                     else:
@@ -413,20 +391,14 @@ def audit_c_files_and_doxygen_xml(
                     mname = mdef.findtext("name", default="<anon>")
                     mb_el = mdef.find("briefdescription")
                     md_el = mdef.find("detaileddescription")
-                    btxt = (
-                        "".join(mb_el.itertext()).strip() if mb_el is not None else ""
-                    )
-                    dtxt = (
-                        "".join(md_el.itertext()).strip() if md_el is not None else ""
-                    )
+                    btxt = "".join(mb_el.itertext()).strip() if mb_el is not None else ""
+                    dtxt = "".join(md_el.itertext()).strip() if md_el is not None else ""
                     cat = "function" if mkind == "function" else "member"
                     counts[cat][1] += 1
                     if btxt or dtxt:
                         counts[cat][0] += 1
                     else:
-                        missing.append(
-                            f"doxygen:{cname}::{mname}: undocumented C {mkind}"
-                        )
+                        missing.append(f"doxygen:{cname}::{mname}: undocumented C {mkind}")
                     if mkind == "function":
                         param_docs = {
                             "".join(pn.itertext()).strip()
@@ -436,11 +408,7 @@ def audit_c_files_and_doxygen_xml(
                         }
                         for prm in mdef.findall("param"):
                             tp_el = prm.find("type")
-                            ptype = (
-                                "".join(tp_el.itertext()).strip()
-                                if tp_el is not None
-                                else ""
-                            )
+                            ptype = "".join(tp_el.itertext()).strip() if tp_el is not None else ""
                             decl = prm.findtext("declname", default="").strip()
                             if ptype == "void" and not decl:
                                 continue
@@ -450,15 +418,11 @@ def audit_c_files_and_doxygen_xml(
                             if decl in param_docs:
                                 counts["arg"][0] += 1
                             else:
-                                missing.append(
-                                    f"doxygen:{cname}::{mname}: missing @param for {decl}"
-                                )
+                                missing.append(f"doxygen:{cname}::{mname}: missing @param for {decl}")
     return missing
 
 
-def audit_python_files(
-    py_files: list[pathlib.Path], counts: dict[str, list[int]]
-) -> list[str]:
+def audit_python_files(py_files: list[pathlib.Path], counts: dict[str, list[int]]) -> list[str]:
     """Audit Python files via AST for 100% file, module, class, function, `@param`, and `@return` docs.
 
     @param py_files List of Python `.py` script paths to audit.
@@ -482,9 +446,7 @@ def audit_python_files(
         if "@module" in mod_doc and "@brief" in mod_doc:
             counts["module"][0] += 1
         else:
-            missing.append(
-                f"{py_path}:1: Python module docstring missing @module or @brief"
-            )
+            missing.append(f"{py_path}:1: Python module docstring missing @module or @brief")
 
         for node in ast.walk(mod):
             if isinstance(node, ast.ClassDef):
@@ -492,25 +454,17 @@ def audit_python_files(
                 if (ast.get_docstring(node) or "").strip():
                     counts["class"][0] += 1
                 else:
-                    missing.append(
-                        f"{py_path}:{node.lineno}: undocumented Python class {node.name}"
-                    )
+                    missing.append(f"{py_path}:{node.lineno}: undocumented Python class {node.name}")
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 counts["function"][1] += 1
                 fdoc = ast.get_docstring(node) or ""
                 if fdoc.strip():
                     counts["function"][0] += 1
                 else:
-                    missing.append(
-                        f"{py_path}:{node.lineno}: undocumented Python function {node.name}"
-                    )
+                    missing.append(f"{py_path}:{node.lineno}: undocumented Python function {node.name}")
                     continue
 
-                all_args = (
-                    list(node.args.posonlyargs)
-                    + list(node.args.args)
-                    + list(node.args.kwonlyargs)
-                )
+                all_args = list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)
                 if node.args.vararg is not None:
                     all_args.append(node.args.vararg)
                 if node.args.kwarg is not None:
@@ -519,21 +473,15 @@ def audit_python_files(
                     if arg.arg in ("self", "cls"):
                         continue
                     counts["arg"][1] += 1
-                    if re.search(
-                        r"@param(?:\[[^\]]*\])?\s+" + re.escape(arg.arg) + r"\b", fdoc
-                    ):
+                    if re.search(r"@param(?:\[[^\]]*\])?\s+" + re.escape(arg.arg) + r"\b", fdoc):
                         counts["arg"][0] += 1
                     else:
-                        missing.append(
-                            f"{py_path}:{node.lineno}: Python function {node.name} missing @param {arg.arg}"
-                        )
+                        missing.append(f"{py_path}:{node.lineno}: Python function {node.name} missing @param {arg.arg}")
                 counts["arg"][1] += 1
                 if "@return" in fdoc:
                     counts["arg"][0] += 1
                 else:
-                    missing.append(
-                        f"{py_path}:{node.lineno}: Python function {node.name} missing @return"
-                    )
+                    missing.append(f"{py_path}:{node.lineno}: Python function {node.name} missing @return")
     return missing
 
 
@@ -576,9 +524,7 @@ def main() -> int:
     for ff in sorted((repo / "src" / "legacy").glob("*.f")):
         all_missing.extend(audit_fixed_fortran(ff, counts))
 
-    for f90 in sorted((repo / "src").rglob("*.f90")) + sorted(
-        (repo / "cmake").rglob("*.f90")
-    ):
+    for f90 in sorted((repo / "src").rglob("*.f90")) + sorted((repo / "cmake").rglob("*.f90")):
         all_missing.extend(audit_free_fortran(f90, counts))
 
     for inc in [
@@ -602,17 +548,13 @@ def main() -> int:
         else:
             all_missing.append(f"{bind_mod}:1: missing @module header")
 
-    all_missing.extend(
-        audit_python_files(sorted((repo / "tools").glob("*.py")), counts)
-    )
+    all_missing.extend(audit_python_files(sorted((repo / "tools").glob("*.py")), counts))
 
     total_doc = sum(v[0] for v in counts.values())
     total_sym = sum(v[1] for v in counts.values())
     pct = (100.0 * total_doc / total_sym) if total_sym else 100.0
     summary_parts = [f"{k}={v[0]}/{v[1]}" for k, v in counts.items()]
-    print(
-        f"fah_doc_check: Documented {total_doc} / {total_sym} items ({pct:.2f}%) [{', '.join(summary_parts)}]"
-    )
+    print(f"fah_doc_check: Documented {total_doc} / {total_sym} items ({pct:.2f}%) [{', '.join(summary_parts)}]")
     if all_missing or total_doc != total_sym:
         for msg in all_missing:
             print(f"UNDOCUMENTED: {msg}", file=sys.stderr)

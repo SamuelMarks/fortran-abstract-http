@@ -43,8 +43,8 @@ repos:
         stages: [pre-commit]
 
       - id: fah-python-shell-lint
-        name: Python ruff & POSIX ShellCheck lint
-        entry: sh -c 'if command -v ruff >/dev/null 2>&1; then ruff format --no-cache --check --line-length 120 tools/*.py && ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; fi; if command -v shellcheck >/dev/null 2>&1; then shellcheck --severity=warning scripts/*.sh; fi'
+        name: Python ruff, mypy & POSIX ShellCheck lint
+        entry: sh -c 'if command -v ruff >/dev/null 2>&1; then ruff format --no-cache --check --line-length 120 tools/*.py && ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; elif python3 -c "import ruff" >/dev/null 2>&1; then python3 -m ruff format --no-cache --check --line-length 120 tools/*.py && python3 -m ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; fi; if command -v mypy >/dev/null 2>&1; then mypy --no-incremental --strict tools/*.py; elif python3 -c "import mypy" >/dev/null 2>&1; then python3 -m mypy --no-incremental --strict tools/*.py; fi; if command -v shellcheck >/dev/null 2>&1; then shellcheck --severity=warning scripts/*.sh; fi'
         language: system
         pass_filenames: false
         always_run: true

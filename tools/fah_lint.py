@@ -48,9 +48,7 @@ def check_c_file(path: pathlib.Path) -> list[str]:
     for idx, line in enumerate(cleaned.splitlines(), start=1):
         m = C_PANIC_RE.search(line)
         if m:
-            errs.append(
-                f"{path}:{idx}: forbidden C termination/unwrap call {m.group(0)!r}"
-            )
+            errs.append(f"{path}:{idx}: forbidden C termination/unwrap call {m.group(0)!r}")
     return errs
 
 
@@ -73,9 +71,7 @@ def check_fortran_file(path: pathlib.Path, is_fixed: bool) -> list[str]:
         code = re.sub(r'"(?:""|[^"])*"', '""', code)
         m = FORTRAN_PANIC_RE.search(code)
         if m:
-            errs.append(
-                f"{path}:{idx}: forbidden Fortran termination statement {m.group(0).strip()!r}"
-            )
+            errs.append(f"{path}:{idx}: forbidden Fortran termination statement {m.group(0).strip()!r}")
     return errs
 
 
@@ -92,13 +88,9 @@ def check_unified_error_return(bridge_hdr: pathlib.Path) -> list[str]:
         if "FAH_API" not in decl_s:
             continue
         if "FAH_NO_DISCARD" not in decl_s:
-            errs.append(
-                f"{bridge_hdr}: FAH_API function missing FAH_NO_DISCARD: {decl_s[:80]}"
-            )
+            errs.append(f"{bridge_hdr}: FAH_API function missing FAH_NO_DISCARD: {decl_s[:80]}")
         if "fah_error_code_t" not in decl_s:
-            errs.append(
-                f"{bridge_hdr}: FAH_API function must return unified fah_error_code_t: {decl_s[:80]}"
-            )
+            errs.append(f"{bridge_hdr}: FAH_API function must return unified fah_error_code_t: {decl_s[:80]}")
     return errs
 
 
@@ -157,9 +149,7 @@ def main() -> int:
             print(f"LINT ERROR: {e}", file=sys.stderr)
         return 1
 
-    print(
-        "fah_lint: OK (zero panics/unwraps/aborts; 100% unified fah_error_code_t discipline)"
-    )
+    print("fah_lint: OK (zero panics/unwraps/aborts; 100% unified fah_error_code_t discipline)")
     return 0
 
 

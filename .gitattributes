@@ -94,3 +94,4 @@ LICENSE* text eol=lf
 .gitattributes          export-ignore
 .editorconfig           export-ignore
 .pre-commit-config.yaml export-ignore
+ruff.toml               export-ignore

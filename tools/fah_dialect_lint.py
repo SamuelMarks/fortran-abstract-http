@@ -47,9 +47,7 @@ def strip_fixed_strings_and_hollerith(code: str) -> str:
                 chars[i] = " "
                 i += 1
             continue
-        if ch.isdigit() and (
-            i == 0 or not (chars[i - 1].isalnum() or chars[i - 1] == "_")
-        ):
+        if ch.isdigit() and (i == 0 or not (chars[i - 1].isalnum() or chars[i - 1] == "_")):
             j = i
             while j < n and chars[j].isdigit():
                 j += 1
@@ -166,7 +164,7 @@ def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
     max_cont = 9 if era in ("f57", "f58", "f60") else 19
     allow_star_comment = era in ("f77", "f77_strict")
 
-    forbidden_kw: dict[str, set[str]] = {
+    forbidden_kw: set[str] = {
         "f57": {
             "SUBROUTINE",
             "CALL",
@@ -265,9 +263,7 @@ def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
         if len(raw) > 72:
             errs.append(f"{path}:{idx}: line length {len(raw)} exceeds 72 columns")
         if not raw.strip():
-            errs.append(
-                f"{path}:{idx}: completely blank line forbidden; use 'C' in col 1"
-            )
+            errs.append(f"{path}:{idx}: completely blank line forbidden; use 'C' in col 1")
             continue
 
         col1 = raw[0]
@@ -280,17 +276,13 @@ def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
 
         label_field = raw[0:5]
         if not all(ch == " " or ch.isdigit() for ch in label_field):
-            errs.append(
-                f"{path}:{idx}: non-digit in statement label field cols 1-5: {label_field!r}"
-            )
+            errs.append(f"{path}:{idx}: non-digit in statement label field cols 1-5: {label_field!r}")
 
         col6 = raw[5] if len(raw) > 5 else " "
         if col6 not in (" ", "0"):
             cont_run += 1
             if cont_run > max_cont:
-                errs.append(
-                    f"{path}:{idx}: {cont_run} continuations exceed {era} limit {max_cont}"
-                )
+                errs.append(f"{path}:{idx}: {cont_run} continuations exceed {era} limit {max_cont}")
         else:
             cont_run = 0
 
@@ -303,9 +295,7 @@ def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
             errs.append(f"{path}:{idx}: underscore '_' forbidden in {era}")
 
         if era == "f66":
-            m_do = re.match(
-                r"^\s*DO\s+\d+\s+[A-Z0-9]+\s*=\s*([^,]+),\s*([A-Z][A-Z0-9]*)", cleaned
-            )
+            m_do = re.match(r"^\s*DO\s+\d+\s+[A-Z0-9]+\s*=\s*([^,]+),\s*([A-Z][A-Z0-9]*)", cleaned)
             if m_do:
                 upper_var = m_do.group(2)
                 if "IF" not in prev_stmt_clean or upper_var not in prev_stmt_clean:
@@ -316,15 +306,11 @@ def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
 
         for tok in IDENT_RE.findall(cleaned):
             if tok != tok.upper():
-                errs.append(
-                    f"{path}:{idx}: lowercase identifier {tok!r} forbidden in {era}"
-                )
+                errs.append(f"{path}:{idx}: lowercase identifier {tok!r} forbidden in {era}")
             if tok in forbidden_kw:
                 errs.append(f"{path}:{idx}: keyword {tok!r} did not exist in {era}")
             if tok not in FIXED_COMMON_KEYWORDS and len(tok) > 6:
-                errs.append(
-                    f"{path}:{idx}: identifier {tok!r} ({len(tok)} chars) exceeds 6-char limit"
-                )
+                errs.append(f"{path}:{idx}: identifier {tok!r} ({len(tok)} chars) exceeds 6-char limit")
 
         if col6 in (" ", "0"):
             prev_stmt_clean = cleaned
@@ -343,7 +329,7 @@ def check_free_file(path: pathlib.Path, era: str) -> list[str]:
     lines = path.read_text(encoding="utf-8").splitlines()
     max_ident = 31 if era in ("f90", "f95") else 63
 
-    forbidden_tokens: dict[str, set[str]] = {
+    forbidden_tokens: set[str] = {
         "f90": {
             "PURE",
             "ELEMENTAL",
@@ -406,25 +392,19 @@ def check_free_file(path: pathlib.Path, era: str) -> list[str]:
         elif era == "f90" and in_type_def and not in_type_contains and "::" in cleaned:
             rhs = cleaned.split("::", 1)[1]
             if "=" in rhs:
-                errs.append(
-                    f"{path}:{idx}: default component initialization in TYPE requires Fortran 95"
-                )
+                errs.append(f"{path}:{idx}: default component initialization in TYPE requires Fortran 95")
 
         if era in ("f90", "f95", "f2003", "f2008"):
             compact = upper_stmt.replace(" ", "")
             if "TYPE(*)" in compact or "DIMENSION(..)" in compact:
-                errs.append(
-                    f"{path}:{idx}: TS 29113 TYPE(*) / DIMENSION(..) requires Fortran 2018"
-                )
+                errs.append(f"{path}:{idx}: TS 29113 TYPE(*) / DIMENSION(..) requires Fortran 2018")
 
         for tok in IDENT_RE.findall(cleaned):
             utok = tok.upper()
             if utok in forbidden_tokens:
                 errs.append(f"{path}:{idx}: token {tok!r} forbidden in {era}")
             if len(tok) > max_ident:
-                errs.append(
-                    f"{path}:{idx}: identifier {tok!r} ({len(tok)} chars) exceeds {era} {max_ident}-char limit"
-                )
+                errs.append(f"{path}:{idx}: identifier {tok!r} ({len(tok)} chars) exceeds {era} {max_ident}-char limit")
 
     return errs
 
@@ -483,9 +463,7 @@ def main() -> int:
     @return `0` when all dialect files pass with zero violations, `1` otherwise.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check-all", action="store_true", help="Verify all project Fortran files"
-    )
+    parser.add_argument("--check-all", action="store_true", help="Verify all project Fortran files")
     args = parser.parse_args()
     if not args.check_all:
         parser.error("--check-all is required")
@@ -504,9 +482,7 @@ def main() -> int:
             print(f"DIALECT ERROR: {e}", file=sys.stderr)
         return 1
 
-    print(
-        f"fah_dialect_lint: OK ({len(manifest)} dialect files verified with 0 violations)"
-    )
+    print(f"fah_dialect_lint: OK ({len(manifest)} dialect files verified with 0 violations)")
     return 0
 
 
