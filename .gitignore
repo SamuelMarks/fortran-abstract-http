@@ -1,7 +1,13 @@
-# Build & CMake artifacts
+# ==============================================================================
+# .gitignore — fortran-abstract-http
+# ==============================================================================
+
+# Build, CMake, Ninja, Make & fpm trees
 build/
 build-*/
 .build-*/
+dist/
+release-assets/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
@@ -9,11 +15,21 @@ CTestTestfile.cmake
 Makefile.cmake
 Testing/
 compile_commands.json
+build.ninja
+.ninja_deps
+.ninja_log
+install_manifest.txt
 _deps/
 
-# Fortran module & object artifacts
+# Optional local upstream checkouts inside workspace (CI / standalone)
+/c-abstract-http/
+/cdd-c/
+
+# Fortran module, submodule & compiled object artifacts
 *.mod
 *.smod
+*.mod0
+*.rmod
 *.o
 *.obj
 *.lo
@@ -25,8 +41,11 @@ _deps/
 *.dylib
 *.dll
 *.exe
+*.out
+*.pdb
+*.dSYM/
 
-# Coverage & profiling artifacts
+# Coverage, sanitizer & profiling artifacts
 *.gcno
 *.gcda
 *.gcov
@@ -38,16 +57,23 @@ coverage.json
 coverage.xml
 htmlcov/
 
-# Documentation output
+# Documentation & static-analysis output
 docs/doxygen/
 docs/ford/
 
-# OS & editor files
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# OS & editor metadata
 .DS_Store
 *~
 *.swp
 *.swo
 .vscode/
 .idea/
-__pycache__/
-*.pyc

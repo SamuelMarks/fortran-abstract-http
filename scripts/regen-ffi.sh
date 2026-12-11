@@ -9,9 +9,54 @@
 set -eu
 
 REPO_ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
-CDD_C_BIN="${CDD_C_BIN:-${REPO_ROOT}/../cdd-c/bin/cdd-c}"
-C_ABS_HTTP_DIR="${C_ABSTRACT_HTTP_DIR:-${REPO_ROOT}/../c-abstract-http}"
+CHECK_MODE=0
+if [ "${1:-}" = "--check" ]; then
+  CHECK_MODE=1
+fi
+
+if [ -z "${CDD_C_BIN:-}" ]; then
+  for cand in \
+    "${REPO_ROOT}/../cdd-c/bin/cdd-c" \
+    "${REPO_ROOT}/../cdd-c/build/bin/cdd-c" \
+    "${REPO_ROOT}/../cdd-c/build/cdd-c" \
+    "${REPO_ROOT}/cdd-c/bin/cdd-c" \
+    "${REPO_ROOT}/cdd-c/build/bin/cdd-c" \
+    "${REPO_ROOT}/cdd-c/build/cdd-c"; do
+    if [ -x "${cand}" ]; then
+      CDD_C_BIN="${cand}"
+      break
+    fi
+  done
+  if [ -z "${CDD_C_BIN:-}" ] && command -v cdd-c >/dev/null 2>&1; then
+    CDD_C_BIN="$(command -v cdd-c)"
+  fi
+  CDD_C_BIN="${CDD_C_BIN:-${REPO_ROOT}/../cdd-c/bin/cdd-c}"
+fi
+
+if [ -z "${C_ABSTRACT_HTTP_DIR:-}" ]; then
+  if [ -d "${REPO_ROOT}/../c-abstract-http/include/c_abstract_http" ]; then
+    C_ABS_HTTP_DIR="${REPO_ROOT}/../c-abstract-http"
+  elif [ -d "${REPO_ROOT}/c-abstract-http/include/c_abstract_http" ]; then
+    C_ABS_HTTP_DIR="${REPO_ROOT}/c-abstract-http"
+  else
+    C_ABS_HTTP_DIR="${REPO_ROOT}/../c-abstract-http"
+  fi
+else
+  C_ABS_HTTP_DIR="${C_ABSTRACT_HTTP_DIR}"
+fi
+
 OUT_DIR="${REPO_ROOT}/generated"
+STAGE_DIR=""
+CHECK_DIR=""
+cleanup() {
+  if [ -n "${STAGE_DIR}" ]; then
+    rm -rf "${STAGE_DIR}"
+  fi
+  if [ -n "${CHECK_DIR}" ]; then
+    rm -rf "${CHECK_DIR}"
+  fi
+}
+trap cleanup EXIT
 
 if [ ! -x "${CDD_C_BIN}" ]; then
   echo "error: cdd-c binary not found or not executable at ${CDD_C_BIN}" >&2
@@ -23,14 +68,15 @@ if [ ! -d "${C_ABS_HTTP_DIR}/include/c_abstract_http" ]; then
   exit 1
 fi
 
+if [ "${CHECK_MODE}" -eq 1 ]; then
+  CHECK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fah_ffi_chk.XXXXXX")"
+  OUT_DIR="${CHECK_DIR}/generated"
+fi
+
 mkdir -p "${OUT_DIR}"
 
 if "${CDD_C_BIN}" bind --help 2>&1 | grep -q -- "--recursive"; then
   STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fah_ffi.XXXXXX")"
-  cleanup() {
-    rm -rf "${STAGE_DIR}"
-  }
-  trap cleanup EXIT
 
   mkdir -p "${STAGE_DIR}/out" "${STAGE_DIR}/gcov"
   GCOV_PREFIX="${STAGE_DIR}/gcov" "${CDD_C_BIN}" bind \
@@ -71,6 +117,10 @@ PY
   cp "${STAGE_DIR}/out/c_abstract_http_bind_mod_test.f90" "${OUT_DIR}/c_abstract_http_bind_mod_test.f90"
 else
   echo "[regen-ffi] cdd-c predates directory/--recursive Fortran emitter; preserving checked-in c_abstract_http_bind_mod*.f90."
+  if [ "${CHECK_MODE}" -eq 1 ]; then
+    cp "${REPO_ROOT}/generated/c_abstract_http_bind_mod.f90" "${OUT_DIR}/c_abstract_http_bind_mod.f90"
+    cp "${REPO_ROOT}/generated/c_abstract_http_bind_mod_test.f90" "${OUT_DIR}/c_abstract_http_bind_mod_test.f90"
+  fi
 fi
 
 # Emit strict ANSI X3.9-1978 (FORTRAN 77, <= 72 columns, <= 6-char names) include
@@ -259,4 +309,9 @@ if command -v clang-format >/dev/null 2>&1; then
   clang-format -i --style=LLVM \
     "${OUT_DIR}/c_abstract_http_fortran_shim.h" \
     "${OUT_DIR}/c_abstract_http_fortran_shim.c"
+fi
+
+if [ "${CHECK_MODE}" -eq 1 ]; then
+  diff -ru "${REPO_ROOT}/generated" "${OUT_DIR}"
+  echo "OK: generated Fortran FFI bindings match live cdd-c output byte-for-byte."
 fi

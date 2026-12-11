@@ -1,23 +1,115 @@
+# ==============================================================================
+# fortran-abstract-http — pre-commit Configuration (https://pre-commit.com)
+#
+# Hermetic local PyPI `pre-commit` hooks (Build, Lint, Docs, Test & Push Guard).
+# ==============================================================================
+
+minimum_pre_commit_version: '3.2.0'
+default_install_hook_types:
+  - pre-commit
+  - pre-push
+default_stages:
+  - pre-commit
+fail_fast: false
+
 repos:
   - repo: local
     hooks:
+      - id: fah-build
+        name: Build ISO C89, 12 Fortran eras & 14 test suites (-Werror)
+        entry: bash -euo pipefail -c 'ARGS=(-S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON -DFAH_BUILD_TESTING=ON); command -v ninja >/dev/null 2>&1 && ARGS+=(-G Ninja); for d in ../c-abstract-http ./c-abstract-http; do [ -f "$d/CMakeLists.txt" ] && ARGS+=("-DC_ABSTRACT_HTTP_SOURCE_DIR=$(cd "$d" && pwd)") && break; done; [ -f build/CMakeCache.txt ] || cmake "${ARGS[@]}"; cmake --build build --parallel'
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
       - id: fah-clang-format
         name: ISO C89 clang-format check
         entry: sh -c "find include src tests generated -maxdepth 3 \( -name '*.c' -o -name '*.h' \) -exec clang-format --dry-run --Werror --style=LLVM {} +"
         language: system
         pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: fah-cppcheck
+        name: Cppcheck strict ISO C89 static analysis
+        entry: sh -c 'if command -v cppcheck >/dev/null 2>&1; then cppcheck --std=c89 --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude -DFAH_NO_DISCARD= -DNO_DISCARD= -DFAH_API= -DC_ABSTRACT_HTTP_API= -Iinclude -Igenerated include src/ffi generated/c_abstract_http_fortran_shim.c generated/c_abstract_http_fortran_shim.h; else echo "[SKIP] cppcheck not installed"; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: fah-python-shell-lint
+        name: Python ruff & POSIX ShellCheck lint
+        entry: sh -c 'if command -v ruff >/dev/null 2>&1; then ruff format --no-cache --check --line-length 120 tools/*.py && ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D --ignore D203,D213 --line-length 120 tools/*.py; fi; if command -v shellcheck >/dev/null 2>&1; then shellcheck --severity=warning scripts/*.sh; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
       - id: fah-dialect-lint
         name: 12-era FORTRAN/Fortran dialect lint
-        entry: python3 tools/fah_dialect_lint.py --check-all
+        entry: python3 -B tools/fah_dialect_lint.py --check-all
         language: system
         pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: fah-f3-preproc
+        name: FORTRAN III symbolic/Boolean card deck check
+        entry: python3 -B tools/fah_f3_preproc.py --check src/legacy/fah_f60.f
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
       - id: fah-doc-check
-        name: 100% C & Fortran documentation coverage check
-        entry: sh -c "mkdir -p docs/doxygen && doxygen Doxyfile && python3 tools/fah_doc_check.py --check-all"
+        name: 100% C89, 12-era Fortran & Python documentation coverage check
+        entry: sh -c "mkdir -p docs/doxygen && doxygen Doxyfile && python3 -B tools/fah_doc_check.py --check-all"
         language: system
         pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
       - id: fah-panic-lint
         name: Zero-panic & unified error enum check
-        entry: python3 tools/fah_lint.py --check-all
+        entry: python3 -B tools/fah_lint.py --check-all
         language: system
         pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: fah-ffi-drift
+        name: cdd-c Fortran FFI zero-drift check
+        entry: sh -c 'if [ -n "${CDD_C_BIN:-}" ] || [ -x ../cdd-c/bin/cdd-c ] || [ -x ../cdd-c/build/bin/cdd-c ] || [ -x ../cdd-c/build/cdd-c ] || [ -x cdd-c/bin/cdd-c ] || [ -x cdd-c/build/bin/cdd-c ] || [ -x cdd-c/build/cdd-c ] || command -v cdd-c >/dev/null 2>&1; then sh scripts/regen-ffi.sh --check; else echo "[SKIP] cdd-c binary not found"; fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: fah-test
+        name: Run CTest suite (14 test suites across 12 eras)
+        entry: ctest --test-dir build --output-on-failure
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
+      - id: block-git-push
+        name: Block automated git push
+        entry: >-
+          sh -c 'echo "ERROR - git push is blocked by pre-push policy." >&2; exit 1'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

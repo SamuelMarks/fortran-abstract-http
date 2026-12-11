@@ -29,7 +29,12 @@ option(FAH_ENABLE_COVERAGE "Enable gcov/lcov line, function, and branch coverage
 option(FAH_USE_ASAN "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(FAH_LEGACY_INT_CHARLEN "Use 32-bit int hidden character lengths (f2c / GCC <= 7 ABI)" OFF)
 
-set(C_ABSTRACT_HTTP_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../c-abstract-http"
+set(_FAH_DEFAULT_CAH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../c-abstract-http")
+if(NOT EXISTS "${_FAH_DEFAULT_CAH_DIR}/CMakeLists.txt"
+   AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/c-abstract-http/CMakeLists.txt")
+  set(_FAH_DEFAULT_CAH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/c-abstract-http")
+endif()
+set(C_ABSTRACT_HTTP_SOURCE_DIR "${_FAH_DEFAULT_CAH_DIR}"
     CACHE PATH "Path to c-abstract-http source repository")
 
 # Forward transport & feature defaults cleanly into c-abstract-http without building its internal tests

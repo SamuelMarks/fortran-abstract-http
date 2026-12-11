@@ -22,6 +22,31 @@ static int fah_clamp_size_to_int(size_t v) {
   return (v > (size_t)INT_MAX) ? INT_MAX : (int)v;
 }
 
+/**
+ * @brief Return a pointer backed by at least 4 addressable bytes so classical
+ * FORTRAN IV / FORTRAN 66 `INTEGER BUF(1)` callbacks never read past short
+ * (`< 4`-byte) or `NULL` buffers.
+ * @param[in] src Input byte slice (may be `NULL`).
+ * @param[in] len Byte length of `src`.
+ * @param[out] scratch Caller-provided 4-byte stack buffer for short slices.
+ * @return `src` zero-copy when `src != NULL && len >= 4`, else `scratch`
+ * initialized with `src[0..len-1]` and blank-padded with ASCII spaces.
+ */
+static const char *fah_pad4_view(const char *src, size_t len, char scratch[4]) {
+  scratch[0] = ' ';
+  scratch[1] = ' ';
+  scratch[2] = ' ';
+  scratch[3] = ' ';
+  if (src == NULL) {
+    return scratch;
+  }
+  if (len >= 4u) {
+    return src;
+  }
+  memcpy(scratch, src, len);
+  return scratch;
+}
+
 c_abstract_http_error_t fah_trampoline_on_chunk(void *user_data,
                                                 const void *chunk, size_t len) {
   const FahReqCallbackCtx *ctx = (const FahReqCallbackCtx *)user_data;
@@ -41,10 +66,11 @@ c_abstract_http_error_t fah_trampoline_on_chunk(void *user_data,
   }
 
   if (ctx->on_chunk != NULL) {
+    char pad[4];
     int cb_rc;
     ilen = fah_clamp_size_to_int(len);
-    cb_rc =
-        ctx->on_chunk(&ctx->on_chunk_uid, (c_ptr != NULL) ? c_ptr : "", &ilen);
+    cb_rc = ctx->on_chunk(&ctx->on_chunk_uid, fah_pad4_view(c_ptr, len, pad),
+                          &ilen);
     if (cb_rc != 0) {
       return C_ABSTRACT_HTTP_ERR_CANCELED;
     }
@@ -119,8 +145,10 @@ fah_trampoline_ws_on_msg(const struct c_abstract_http_ws_event *ev,
   }
 
   if (ctx->on_msg != NULL) {
+    char pad[4];
     int cb_rc;
-    const char *p = (ev->payload != NULL) ? (const char *)ev->payload : "";
+    const char *p =
+        fah_pad4_view((const char *)ev->payload, ev->payload_len, pad);
     ilen = fah_clamp_size_to_int(ev->payload_len);
     ifin = (ev->is_fin != 0) ? 1 : 0;
     cb_rc = ctx->on_msg(&iop, p, &ilen, &ifin, &ctx->user_id);
@@ -198,15 +226,21 @@ fah_trampoline_sse_on_evt(const struct c_abstract_http_sse_event *ev,
   }
 
   if (ctx->on_evt != NULL) {
-    const char *id_s = (ev->id != NULL) ? ev->id : "";
-    const char *ev_s = (ev->event != NULL) ? ev->event : "message";
-    const char *dt_s = (ev->data != NULL) ? ev->data : "";
-    int id_l = fah_clamp_size_to_int(strlen(id_s));
-    int ev_l = fah_clamp_size_to_int(strlen(ev_s));
+    const char *raw_ev = (ev->event != NULL) ? ev->event : "message";
+    size_t id_sz = (ev->id != NULL) ? strlen(ev->id) : 0u;
+    size_t ev_sz = strlen(raw_ev);
+    int id_l = fah_clamp_size_to_int(id_sz);
+    int ev_l = fah_clamp_size_to_int(ev_sz);
     int dt_l = fah_clamp_size_to_int(ev->data_len);
+    char pad_id[4];
+    char pad_ev[4];
+    char pad_dt[4];
     int cb_rc;
 
-    cb_rc = ctx->on_evt(id_s, &id_l, ev_s, &ev_l, dt_s, &dt_l, &ctx->user_id);
+    cb_rc = ctx->on_evt(fah_pad4_view(ev->id, id_sz, pad_id), &id_l,
+                        fah_pad4_view(raw_ev, ev_sz, pad_ev), &ev_l,
+                        fah_pad4_view(ev->data, ev->data_len, pad_dt), &dt_l,
+                        &ctx->user_id);
     if (cb_rc != 0) {
       return C_ABSTRACT_HTTP_ERR_CANCELED;
     }

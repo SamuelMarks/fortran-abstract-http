@@ -163,6 +163,7 @@ MODULE c_abstract_http_bind_mod
     INTEGER(C_INT32_T) :: http_only
   END TYPE httpcookie
 
+!< Backoff strategy
   TYPE, BIND(C) :: httpcookiejar
     TYPE(C_PTR) :: cookies
     !< Dynamic array of cookies
@@ -171,6 +172,7 @@ MODULE c_abstract_http_bind_mod
     INTEGER(C_SIZE_T) :: capacity
   END TYPE httpcookiejar
 
+!< Base URL for API calls
   TYPE, BIND(C) :: httpconfig
     TYPE(C_PTR) :: timeout_ms
     !< General timeout in milliseconds
@@ -260,6 +262,8 @@ MODULE c_abstract_http_bind_mod
     TYPE(C_PTR) :: value_
   END TYPE httpheader
 
+!< Content-Type of the part (e.g. "application/json"),
+! optional
   TYPE, BIND(C) :: httpheaders
     TYPE(C_PTR) :: headers
     !< Dynamic array of headers
@@ -283,6 +287,7 @@ MODULE c_abstract_http_bind_mod
     INTEGER(C_SIZE_T) :: data_len
   END TYPE httppart
 
+!< Length of raw body
   TYPE, BIND(C) :: httpparts
     TYPE(C_PTR) :: parts
     !< Dynamic array of parts
@@ -454,6 +459,7 @@ MODULE c_abstract_http_bind_mod
     TYPE(C_PTR) :: ptr = C_NULL_PTR
   END TYPE httptransportcontext
 
+!< Error code if request failed
   TYPE, BIND(C) :: httpresponse
     INTEGER(C_INT32_T) :: status_code
     !< HTTP Status Code (e.g. 200, 404)

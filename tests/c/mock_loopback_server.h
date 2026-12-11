@@ -70,7 +70,7 @@ FAH_API int FAH_FC_GLOBAL(ihmkul, IHMKUL)(const int *port, const int *route_id,
 /**
  * @brief FORTRAN 77-2023 URL builder into space-padded `CHARACTER*(*)`.
  * @param[in] port Bound TCP port.
- * @param[in] path Route path (e.g. `'/hello'` or `'ws:/ws'`).
+ * @param[in] path Route path (e.g. ``'/hello'`` or ``'ws:/ws'``).
  * @param[out] out_url Destination `CHARACTER*(*)` buffer.
  * @param[out] out_len Exact URL length before padding.
  * @param[in] plen Hidden length of `path`.

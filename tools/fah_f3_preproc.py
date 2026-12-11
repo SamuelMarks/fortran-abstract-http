@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """FORTRAN III (1958-1961) symbolic/Boolean card deck preprocessor and verifier.
 
-Historical IBM 704/709 FORTRAN III supported:
-  - Column 1 == 'B': Boolean octal arithmetic statements (treated as INTEGER
-    word expressions on binary machines).
-  - Column 1 == 'S': Symbolic machine-instruction cards (preserved as comments
-    in portable FORTRAN III decks).
+@file fah_f3_preproc.py
+@module fah_f3_preproc
+@brief Preprocesses and verifies historical IBM 704/709 FORTRAN III card decks
+where column 1 `B` denotes Boolean octal arithmetic statements and column 1 `S`
+denotes symbolic SAP machine-instruction cards.
 """
+
+from __future__ import annotations
 
 import argparse
 import pathlib
@@ -14,8 +16,12 @@ import sys
 
 
 def preprocess_deck(text: str) -> str:
-    """Transform a FORTRAN III .f3 deck into strict 72-column fixed-form."""
-    out_lines = []
+    """Transform a FORTRAN III `.f3` deck into strict 72-column fixed-form.
+
+    @param text Raw FORTRAN III punch-card deck text.
+    @return Normalized 72-column fixed-form FORTRAN text ending with a newline.
+    """
+    out_lines: list[str] = []
     for lineno, raw in enumerate(text.splitlines(), start=1):
         if len(raw) > 72:
             raise ValueError(f"line {lineno}: exceeds column 72 ({len(raw)} cols)")
@@ -24,10 +30,8 @@ def preprocess_deck(text: str) -> str:
             continue
         col1 = raw[0]
         if col1 == "B":
-            # Strip 'B' indicator into blank col-1 standard statement card
             out_lines.append(" " + raw[1:])
         elif col1 == "S":
-            # Convert non-portable IBM 704 SAP symbolic card into C comment
             out_lines.append("C [F-III SAP] " + raw[1:58])
         else:
             out_lines.append(raw)
@@ -35,6 +39,10 @@ def preprocess_deck(text: str) -> str:
 
 
 def main() -> int:
+    """CLI entry point for checking or preprocessing FORTRAN III card decks.
+
+    @return `0` on clean check or conversion, `1` when unexpanded B/S cards remain.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="Verify src/legacy/fah_f60.f"

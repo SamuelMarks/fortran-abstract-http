@@ -1,13 +1,13 @@
 # fortran-abstract-http
 
-[![CI](https://github.com/SamuelMarks/fortran-abstract-http/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+[![CI](https://github.com/SamuelMarks/fortran-abstract-http/actions/workflows/ci.yml/badge.svg)](https://github.com/SamuelMarks/fortran-abstract-http/actions/workflows/ci.yml)
 [![Test Coverage](https://img.shields.io/badge/test%20coverage-100.0%25-brightgreen.svg)](#build-verification--coverage)
-[![Doc Coverage](https://img.shields.io/badge/doc%20coverage-100.0%25-brightgreen.svg)](#verification--coverage)
+[![Doc Coverage](https://img.shields.io/badge/doc%20coverage-100.0%25-brightgreen.svg)](#build-verification--coverage)
 [![C Standard](https://img.shields.io/badge/FFI%20Bridge-ISO%20C89-blue.svg)](ARCHITECTURE.md)
 [![Fortran Standards](https://img.shields.io/badge/FORTRAN%20%2F%20Fortran-1957%E2%80%932023%20(12%20Standards)-purple.svg)](#12-standard-compatibility-matrix)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-informational.svg)](LICENSE-APACHE)
 
-Multi-standard FORTRAN / Fortran FFI SDK exporting [`c-abstract-http`](../c-abstract-http) via [`cdd-c`](../cdd-c) across **every historical and modern specification of the language from 1957 to 2023**:
+Multi-standard FORTRAN / Fortran FFI SDK exporting [`c-abstract-http`](https://github.com/SamuelMarks/c-abstract-http) via [`cdd-c`](https://github.com/SamuelMarks/cdd-c) across **every historical and modern specification of the language from 1957 to 2023**:
 
 > **FORTRAN (I) · FORTRAN II · FORTRAN III · FORTRAN IV · FORTRAN 66 · FORTRAN 77 · Fortran 90 · Fortran 95 · Fortran 2003 · Fortran 2008 · Fortran 2018 · Fortran 2023**
 
@@ -93,14 +93,20 @@ See [`USAGE.md`](USAGE.md) for complete recipes across all 12 standards and [`AR
 # Regenerate cdd-c ISO_C_BINDING module & C89 ABI shims deterministically
 make regen-ffi
 
+# Verify zero FFI drift without modifying tracked generated/ files
+sh scripts/regen-ffi.sh --check
+
 # Run clang-format, 12-era dialect lint, Doxygen, 100% doc-check, and panic lint
 make lint
 
 # Build all 12 Fortran layers + C89 bridge and run all 14 CTest suites
 make test
 
-# Enforce 100.0% line & function coverage across C89 and Fortran sources
+# Enforce 100.0% function, line & branch coverage across C89 and all 12 Fortran layers
 make coverage
+
+# Run all pre-commit hooks (build, format, dialect, F-III, docs, panic, FFI drift, tests)
+pre-commit run --all-files
 
 # Full end-to-end quality gate
 make check-all

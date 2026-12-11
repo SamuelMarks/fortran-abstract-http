@@ -1,15 +1,96 @@
+# ==============================================================================
+# .gitattributes — fortran-abstract-http
+# Enforces deterministic LF line endings across Unix/macOS/Windows, configures
+# language-aware diff drivers & GitHub Linguist classification across ISO C89
+# and all 12 FORTRAN / Fortran standards (1957–2023), marks generated FFI files,
+# protects binary assets, and defines clean `git archive` source tarballs.
+# ==============================================================================
+
 * text=auto eol=lf
-*.c text diff=cpp
-*.h text diff=cpp
-*.f text diff=fortran
-*.for text diff=fortran
-*.inc text diff=fortran
-*.f90 text diff=fortran
-*.f95 text diff=fortran
-*.f03 text diff=fortran
-*.f08 text diff=fortran
-*.f18 text diff=fortran
-*.f23 text diff=fortran
-*.sh text eol=lf
-Makefile text eol=lf
-CMakeLists.txt text eol=lf
+
+# 1. Free-Form Modern ISO Fortran (Fortran 90 / 95 / 2003 / 2008 / 2018 / 2023)
+*.f90  text eol=lf diff=fortran linguist-language=Fortran
+*.F90  text eol=lf diff=fortran linguist-language=Fortran
+*.f95  text eol=lf diff=fortran linguist-language=Fortran
+*.F95  text eol=lf diff=fortran linguist-language=Fortran
+*.f03  text eol=lf diff=fortran linguist-language=Fortran
+*.F03  text eol=lf diff=fortran linguist-language=Fortran
+*.f08  text eol=lf diff=fortran linguist-language=Fortran
+*.F08  text eol=lf diff=fortran linguist-language=Fortran
+*.f18  text eol=lf diff=fortran linguist-language=Fortran
+*.F18  text eol=lf diff=fortran linguist-language=Fortran
+*.f23  text eol=lf diff=fortran linguist-language=Fortran
+*.F23  text eol=lf diff=fortran linguist-language=Fortran
+
+# 2. Fixed-Form Historical & Classical FORTRAN (I / II / III / IV / 66 / 77)
+*.f    text eol=lf diff=fortran linguist-language=Fortran
+*.F    text eol=lf diff=fortran linguist-language=Fortran
+*.for  text eol=lf diff=fortran linguist-language=Fortran
+*.FOR  text eol=lf diff=fortran linguist-language=Fortran
+*.ftn  text eol=lf diff=fortran linguist-language=Fortran
+*.FTN  text eol=lf diff=fortran linguist-language=Fortran
+*.f66  text eol=lf diff=fortran linguist-language=Fortran
+*.F66  text eol=lf diff=fortran linguist-language=Fortran
+*.f77  text eol=lf diff=fortran linguist-language=Fortran
+*.F77  text eol=lf diff=fortran linguist-language=Fortran
+*.inc  text eol=lf diff=fortran linguist-language=Fortran
+*.fh   text eol=lf diff=fortran linguist-language=Fortran
+
+# 3. ISO C89 / C90 FFI Bridge & Headers
+*.c    text eol=lf diff=c linguist-language=C
+*.h    text eol=lf diff=c linguist-language=C
+
+# 4. Reproducible cdd-c Generated FFI Bindings & ABI Shims
+generated/** linguist-generated=true
+
+# 5. Build Systems, Package Manifests, Linters & Doxygen Configs
+CMakeLists.txt          text eol=lf linguist-language=CMake
+*.cmake                 text eol=lf linguist-language=CMake
+*.cmake.in              text eol=lf linguist-language=CMake
+fpm.toml                text eol=lf
+*.toml                  text eol=lf
+Makefile                text eol=lf
+GNUmakefile             text eol=lf
+makefile                text eol=lf
+*.mk                    text eol=lf
+Doxyfile                text eol=lf
+.editorconfig           text eol=lf
+.gitattributes          text eol=lf
+.gitignore              text eol=lf
+.pre-commit-config.yaml text eol=lf
+
+# 6. Scripts, Automation & Documentation
+*.sh   text eol=lf diff=bash
+*.bash text eol=lf diff=bash
+*.py   text eol=lf diff=python linguist-language=Python
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.xml  text eol=lf
+*.md   text eol=lf diff=markdown linguist-documentation=true
+LICENSE* text eol=lf
+
+# 7. Binary Artifacts
+*.mod      binary
+*.smod     binary
+*.o        binary
+*.obj      binary
+*.a        binary
+*.lib      binary
+*.so       binary
+*.dylib    binary
+*.dll      binary
+*.exe      binary
+*.gcno     binary
+*.gcda     binary
+*.tar      binary
+*.gz       binary
+*.tgz      binary
+*.zip      binary
+
+# 8. `git archive` Export Exclusions (Clean GitHub Release Source Tarballs)
+.github/                export-ignore
+.gitignore              export-ignore
+.gitattributes          export-ignore
+.editorconfig           export-ignore
+.pre-commit-config.yaml export-ignore

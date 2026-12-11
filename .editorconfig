@@ -1,3 +1,8 @@
+# ==============================================================================
+# .editorconfig — https://editorconfig.org
+# Formatting, column-bound & encoding rules for fortran-abstract-http
+# ==============================================================================
+
 root = true
 
 [*]
@@ -7,17 +12,65 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
+tab_width = 2
 
-[*.{f,for,inc}]
-max_line_length = 72
-indent_size = 6
-
-[*.{f90,f95,f03,f08,f18,f23}]
-max_line_length = 120
+# Strict ISO C89 FFI Bridge, Shims, Headers & Unit Tests (LLVM clang-format)
+[*.{c,h}]
+indent_style = space
 indent_size = 2
+tab_width = 2
+max_line_length = 80
 
-[Makefile]
+# Fixed-Form 72-Column Punch-Card FORTRAN (FORTRAN I / II / III / IV / 66 / 77)
+[*.{f,F,for,FOR,ftn,FTN,f66,F66,f77,F77,inc,fh}]
+indent_style = space
+indent_size = 6
+tab_width = 6
+max_line_length = 72
+trim_trailing_whitespace = true
+
+# Modern Free-Form ISO Fortran (Fortran 90 / 95 / 2003 / 2008 / 2018 / 2023)
+[*.{f90,F90,f95,F95,f03,F03,f08,F08,f18,F18,f23,F23}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+max_line_length = 120
+trim_trailing_whitespace = true
+
+# GNU Make requires literal TAB characters for recipe lines
+[{Makefile,GNUmakefile,makefile,*.mk}]
 indent_style = tab
-
-[*.py]
 indent_size = 4
+tab_width = 4
+
+[{CMakeLists.txt,*.cmake,*.cmake.in,Doxyfile,*.toml}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+max_line_length = 120
+
+[*.{py,pyi}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+max_line_length = 120
+
+[*.{sh,bash}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+max_line_length = 120
+shell_variant = bash
+
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+max_line_length = 140
+
+[*.{md,markdown}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+trim_trailing_whitespace = false
+max_line_length = off

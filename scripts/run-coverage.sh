@@ -36,7 +36,7 @@ fi
 if [ ! -f "${REPO_ROOT}/${COV_DIR}/CMakeCache.txt" ] || \
    ! grep -q "CMAKE_C_COMPILER:.*=${C_COMP}$" "${REPO_ROOT}/${COV_DIR}/CMakeCache.txt" 2>/dev/null || \
    ! grep -q "CMAKE_Fortran_COMPILER:.*=${FC_COMP}$" "${REPO_ROOT}/${COV_DIR}/CMakeCache.txt" 2>/dev/null; then
-  rm -rf "${REPO_ROOT}/${COV_DIR}"
+  rm -rf "${REPO_ROOT:?}/${COV_DIR:?}"
   cmake -S "${REPO_ROOT}" -B "${REPO_ROOT}/${COV_DIR}" \
     -DCMAKE_C_COMPILER="${C_COMP}" \
     -DCMAKE_Fortran_COMPILER="${FC_COMP}" \

@@ -171,7 +171,7 @@ static fah_error_code_t fah_replace_cah_str(char **io_field, const char *val) {
  * @brief Convert an optional string where empty `""` maps to `NULL` for
  * optional OAuth2 / multipart C parameters.
  * @param[in] s Optional C string.
- * @return `NULL` if `s == NULL || s[0] == '\0'`, else `s`.
+ * @return `NULL` if ``s == NULL || s[0] == '\0'``, else `s`.
  */
 static const char *fah_opt_str(const char *s) {
   return (s == NULL || s[0] == '\0') ? NULL : s;
@@ -2539,6 +2539,7 @@ fah_error_code_t fah_coro_create(size_t stack_size, fah_f77_task_cb cb,
                                  int user_id, fah_handle_t *out_coro_h) {
   void *raw = NULL;
   struct FahCoroBox *cbox;
+  size_t eff_stack;
   fah_error_code_t rc;
 
   if (cb == NULL || out_coro_h == NULL) {
@@ -2551,7 +2552,8 @@ fah_error_code_t fah_coro_create(size_t stack_size, fah_f77_task_cb cb,
   cbox = (struct FahCoroBox *)raw;
   cbox->cb = cb;
   cbox->user_id = user_id;
-  FAH_IGNORE_RC(abstract_http_coroutine_init(&cbox->co, stack_size,
+  eff_stack = (stack_size > 0u && stack_size < 65536u) ? 65536u : stack_size;
+  FAH_IGNORE_RC(abstract_http_coroutine_init(&cbox->co, eff_stack,
                                              fah_coro_trampoline, cbox));
   rc = fah_handle_register(FAH_TAG_COROUTINE, cbox, out_coro_h);
   if (rc != FAH_OK) {

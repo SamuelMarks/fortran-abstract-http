@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
 """Strict per-era static dialect verifier for FORTRAN (I) through Fortran 2023.
 
-Complements gfortran's -std= flags by enforcing exact historical language
-boundaries (column widths, continuation limits, identifier lengths, comment
-markers, implicit typing rules, and forbidden future-era keywords) across all
-12 supported Fortran standards.
+@file fah_dialect_lint.py
+@module fah_dialect_lint
+@brief Complements gfortran's `-std=` flags by enforcing exact historical
+language boundaries (column widths, continuation limits, identifier lengths,
+comment markers, implicit typing rules, and forbidden future-era keywords)
+across all 12 supported Fortran standards.
 """
+
+from __future__ import annotations
 
 import argparse
 import pathlib
 import re
 import sys
-from typing import Dict, List, Set, Tuple
 
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 HOLLERITH_RE = re.compile(r"\b(\d+)H")
 
 
 def strip_fixed_strings_and_hollerith(code: str) -> str:
-    """Replace character literals and nH... Hollerith payloads with spaces."""
+    """Replace character literals and `nH...` Hollerith payloads with spaces.
+
+    @param code Statement column slice (columns 7-72) of a fixed-form card.
+    @return Sanitized code slice with string and Hollerith contents blanked out.
+    """
     chars = list(code)
     n = len(chars)
     i = 0
@@ -40,7 +47,6 @@ def strip_fixed_strings_and_hollerith(code: str) -> str:
                 chars[i] = " "
                 i += 1
             continue
-        # Check for Hollerith nH...
         if ch.isdigit() and (
             i == 0 or not (chars[i - 1].isalnum() or chars[i - 1] == "_")
         ):
@@ -59,8 +65,12 @@ def strip_fixed_strings_and_hollerith(code: str) -> str:
 
 
 def strip_free_strings_and_comments(line: str) -> str:
-    """Remove string literals and trailing '!' comments from a free-form line."""
-    out = []
+    """Remove string literals and trailing `!` comments from a free-form line.
+
+    @param line Single free-form Fortran source line.
+    @return Code portion of `line` with literals blanked and comments removed.
+    """
+    out: list[str] = []
     i = 0
     n = len(line)
     while i < n:
@@ -85,7 +95,7 @@ def strip_free_strings_and_comments(line: str) -> str:
     return "".join(out)
 
 
-FIXED_COMMON_KEYWORDS: Set[str] = {
+FIXED_COMMON_KEYWORDS: set[str] = {
     "FUNCTION",
     "SUBROUTINE",
     "PROGRAM",
@@ -143,15 +153,20 @@ FIXED_COMMON_KEYWORDS: Set[str] = {
 }
 
 
-def check_fixed_file(path: pathlib.Path, era: str) -> List[str]:
-    """Validate a fixed-form FORTRAN file against era in {f57,f58,f60,f62,f66,f77,f77_strict}."""
-    errs: List[str] = []
+def check_fixed_file(path: pathlib.Path, era: str) -> list[str]:
+    """Validate a fixed-form FORTRAN file against `era` in `{f57,f58,f60,f62,f66,f77,f77_strict}`.
+
+    @param path Filesystem path to the fixed-form FORTRAN file.
+    @param era Target historical dialect identifier.
+    @return List of dialect violation messages (empty when compliant).
+    """
+    errs: list[str] = []
     lines = path.read_text(encoding="utf-8").splitlines()
 
     max_cont = 9 if era in ("f57", "f58", "f60") else 19
     allow_star_comment = era in ("f77", "f77_strict")
 
-    forbidden_kw: Dict[str, Set[str]] = {
+    forbidden_kw: dict[str, set[str]] = {
         "f57": {
             "SUBROUTINE",
             "CALL",
@@ -242,7 +257,7 @@ def check_fixed_file(path: pathlib.Path, era: str) -> List[str]:
     }[era]
 
     cont_run = 0
-    prev_stmt_Clean = ""
+    prev_stmt_clean = ""
 
     for idx, raw in enumerate(lines, start=1):
         if "\t" in raw:
@@ -287,14 +302,13 @@ def check_fixed_file(path: pathlib.Path, era: str) -> List[str]:
         if "_" in cleaned:
             errs.append(f"{path}:{idx}: underscore '_' forbidden in {era}")
 
-        # Zero-trip DO guard check for ANSI FORTRAN 66
         if era == "f66":
             m_do = re.match(
                 r"^\s*DO\s+\d+\s+[A-Z0-9]+\s*=\s*([^,]+),\s*([A-Z][A-Z0-9]*)", cleaned
             )
             if m_do:
                 upper_var = m_do.group(2)
-                if "IF" not in prev_stmt_Clean or upper_var not in prev_stmt_Clean:
+                if "IF" not in prev_stmt_clean or upper_var not in prev_stmt_clean:
                     errs.append(
                         f"{path}:{idx}: F66 DO loop with variable bound {upper_var} "
                         f"must be preceded by zero-trip IF guard"
@@ -313,18 +327,23 @@ def check_fixed_file(path: pathlib.Path, era: str) -> List[str]:
                 )
 
         if col6 in (" ", "0"):
-            prev_stmt_Clean = cleaned
+            prev_stmt_clean = cleaned
 
     return errs
 
 
-def check_free_file(path: pathlib.Path, era: str) -> List[str]:
-    """Validate a free-form Fortran file against era in {f90,f95,f2003,f2008,f2018,f2023}."""
-    errs: List[str] = []
+def check_free_file(path: pathlib.Path, era: str) -> list[str]:
+    """Validate a free-form Fortran file against `era` in `{f90,f95,f2003,f2008,f2018,f2023}`.
+
+    @param path Filesystem path to the free-form Fortran file.
+    @param era Target ISO Fortran standard identifier.
+    @return List of dialect violation messages (empty when compliant).
+    """
+    errs: list[str] = []
     lines = path.read_text(encoding="utf-8").splitlines()
     max_ident = 31 if era in ("f90", "f95") else 63
 
-    forbidden_tokens: Dict[str, Set[str]] = {
+    forbidden_tokens: dict[str, set[str]] = {
         "f90": {
             "PURE",
             "ELEMENTAL",
@@ -392,9 +411,8 @@ def check_free_file(path: pathlib.Path, era: str) -> List[str]:
                 )
 
         if era in ("f90", "f95", "f2003", "f2008"):
-            if "TYPE(*)" in upper_stmt.replace(
-                " ", ""
-            ) or "DIMENSION(..)" in upper_stmt.replace(" ", ""):
+            compact = upper_stmt.replace(" ", "")
+            if "TYPE(*)" in compact or "DIMENSION(..)" in compact:
                 errs.append(
                     f"{path}:{idx}: TS 29113 TYPE(*) / DIMENSION(..) requires Fortran 2018"
                 )
@@ -411,9 +429,13 @@ def check_free_file(path: pathlib.Path, era: str) -> List[str]:
     return errs
 
 
-def build_manifest(repo: pathlib.Path) -> List[Tuple[pathlib.Path, str, bool]]:
-    """Return (path, era, is_fixed) for all library and test Fortran files."""
-    candidates: List[Tuple[str, str, bool]] = [
+def build_manifest(repo: pathlib.Path) -> list[tuple[pathlib.Path, str, bool]]:
+    """Return `(path, era, is_fixed)` tuples for all library and test Fortran files.
+
+    @param repo Repository root directory.
+    @return List of `(resolved_path, era_tag, is_fixed_form)` tuples.
+    """
+    candidates: list[tuple[str, str, bool]] = [
         ("src/legacy/fah_f57.f", "f57", True),
         ("src/legacy/fah_f58.f", "f58", True),
         ("src/legacy/fah_f60.f", "f60", True),
@@ -447,7 +469,7 @@ def build_manifest(repo: pathlib.Path) -> List[Tuple[pathlib.Path, str, bool]]:
         ("tests/fortran/test_f2018_cfi.f90", "f2018", False),
         ("tests/fortran/test_f2023_mod.f90", "f2023", False),
     ]
-    out: List[Tuple[pathlib.Path, str, bool]] = []
+    out: list[tuple[pathlib.Path, str, bool]] = []
     for rel, era, is_fixed in candidates:
         full = repo / rel
         if full.exists():
@@ -456,6 +478,10 @@ def build_manifest(repo: pathlib.Path) -> List[Tuple[pathlib.Path, str, bool]]:
 
 
 def main() -> int:
+    """CLI entry point verifying all 12 FORTRAN / Fortran dialect files.
+
+    @return `0` when all dialect files pass with zero violations, `1` otherwise.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check-all", action="store_true", help="Verify all project Fortran files"
@@ -466,7 +492,7 @@ def main() -> int:
 
     repo = pathlib.Path(__file__).resolve().parent.parent
     manifest = build_manifest(repo)
-    all_errors: List[str] = []
+    all_errors: list[str] = []
     for path, era, is_fixed in manifest:
         if is_fixed:
             all_errors.extend(check_fixed_file(path, era))

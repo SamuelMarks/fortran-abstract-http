@@ -1027,6 +1027,8 @@ static void test_bridge_and_fortran_entries(int port) {
     ASSERT_TRUE(fah_coro_op(coro, 0, NULL) == FAH_OK);
     ASSERT_TRUE(fah_coro_op(coro, 2, &done) == FAH_OK && done == 1);
     ASSERT_TRUE(fah_coro_op(coro, 3, NULL) == FAH_OK);
+    ASSERT_TRUE(fah_coro_create(65536u, test_task_cb, 77, &coro) == FAH_OK);
+    ASSERT_TRUE(fah_coro_op(coro, 3, NULL) == FAH_OK);
 
     ASSERT_TRUE(fah_bus_create(&bus) == FAH_OK);
     ASSERT_TRUE(fah_actor_spawn(bus, "worker1", test_actor_cb, 10, &act) ==
@@ -1534,7 +1536,11 @@ static void test_bridge_and_fortran_entries(int port) {
     ASSERT_TRUE(fah_loop_create(99, &th) == FAH_ERR_INVAL);
     fah_oom_set_fail_after(1);
     ASSERT_TRUE(fah_loop_create(0, &th) == FAH_ERR_NOMEM);
+#if defined(_WIN32)
     ASSERT_TRUE(fah_loop_create(2, &th) != FAH_OK);
+#else
+    ASSERT_TRUE(fah_loop_create(4, &th) != FAH_OK);
+#endif
     ASSERT_TRUE(fah_loop_get_backend(loop_v, NULL) == FAH_ERR_INVAL);
     ASSERT_TRUE(fah_loop_get_backend(0, &n1) == FAH_ERR_NULL_HANDLE);
     ASSERT_TRUE(fah_loop_drive(0, 0) == FAH_ERR_NULL_HANDLE);

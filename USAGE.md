@@ -122,3 +122,17 @@ CHARACTER(LEN=:), POINTER :: str_view
 err = fah23_post(cli, 'http://example.com/echo', 'text/plain', 'Hello 2023', res)
 err = fah23_response_strpointer(res, str_view)
 ```
+
+---
+
+## Troubleshooting & Toolchain Notes
+
+| Symptom | Cause | Resolution |
+| :--- | :--- | :--- |
+| `cdd-c binary not found` during `make regen-ffi` | `cdd-c` is built in a custom location | Export `CDD_C_BIN=/path/to/cdd-c` (and `C_ABSTRACT_HTTP_DIR=/path/to/c-abstract-http` if not at `../c-abstract-http`) |
+| `FetchContent` attempts network clone offline | Local `c-abstract-http` checkout is in a non-default path | Pass `-DC_ABSTRACT_HTTP_SOURCE_DIR=/path/to/c-abstract-http` to CMake |
+| Older `gfortran` lacks intrinsic `F_C_STRING` or `-std=f2023` | Compiler predates GCC 14 Fortran 2023 support | Handled automatically: CMake probes `-std=f2023` (falling back to `-std=f2018`) and swaps in `cmake/fah_f2023_fcstr_polyfill.f90` |
+| `FAH_ERR_STALE_HANDLE (-2003)` | Handle reused after close/free or double-freed | Check the returned `fah_error_code_t` / `fah_error`; never reuse a handle after release or `FINAL` destruction |
+| `FAH_ERR_BUF_TOO_SMALL (-2005)` | Fixed-length Fortran `CHARACTER` buffer smaller than payload | Inspect `out_len` for exact byte length and resize, or use deferred `CHARACTER(LEN=:), ALLOCATABLE` wrappers in Fortran 2003+ |
+| `FAH_ERR_HANDLE_TABLE_FULL (-2004)` | All 4096 handle slots in `fah_handle_registry.c` are active | Free completed handles promptly or call global cleanup (`IH1CLN` / `FH7CLN` / `fah03_global_cleanup`) |
+| `f2c` / GCC `<= 7` `CHARACTER*(*)` length mismatch | Legacy compiler passes 32-bit `int` hidden lengths instead of `size_t` | Configure CMake with `-DFAH_LEGACY_INT_CHARLEN=ON` |

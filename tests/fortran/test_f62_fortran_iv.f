@@ -78,7 +78,8 @@ C> @brief FORTRAN IV download chunk callback.
       INTEGER IUID, BUF(1), NLEN
       INTEGER NCHIT, NWHIT, NSHIT
       COMMON /F4TCOM/ NCHIT, NWHIT, NSHIT
-      NCHIT = NCHIT + NLEN + IUID - IUID + BUF(1) - BUF(1)
+      NCHIT = NCHIT + NLEN + IUID - IUID
+      IF (NLEN .GE. 4) NCHIT = NCHIT + BUF(1) - BUF(1)
       F4CHUK = 0
       RETURN
       END
@@ -94,7 +95,7 @@ C> @brief FORTRAN IV WebSocket message callback.
       INTEGER NCHIT, NWHIT, NSHIT
       COMMON /F4TCOM/ NCHIT, NWHIT, NSHIT
       NWHIT = NWHIT + 1 + (IOP - IOP) + (IFIN - IFIN) + (IUID - IUID)
-      IF (NLEN .LT. 0 .AND. BUF(1) .EQ. 0) NWHIT = 0
+      IF (NLEN .GE. 4) NWHIT = NWHIT + BUF(1) - BUF(1)
       F4WMSG = 0
       RETURN
       END
@@ -116,8 +117,10 @@ C> @brief FORTRAN IV SSE event callback.
       INTEGER NCHIT, NWHIT, NSHIT
       COMMON /F4TCOM/ NCHIT, NWHIT, NSHIT
       NSHIT = NSHIT + 1 + (IDL - IDL) + (EVL - EVL) + (DTL - DTL)
-      IF (IUID .EQ. -9 .AND. IDB(1) .EQ. EVB(1) .AND. DTB(1) .EQ. 0)
-     1 NSHIT = 0
+      NSHIT = NSHIT + (IUID - IUID)
+      IF (IDL .GE. 4) NSHIT = NSHIT + IDB(1) - IDB(1)
+      IF (EVL .GE. 4) NSHIT = NSHIT + EVB(1) - EVB(1)
+      IF (DTL .GE. 4) NSHIT = NSHIT + DTB(1) - DTB(1)
       F4SEVT = 0
       RETURN
       END

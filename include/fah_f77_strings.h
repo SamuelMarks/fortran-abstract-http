@@ -19,10 +19,13 @@ extern "C" {
 
 /**
  * @brief Convert a non-NUL-terminated Fortran `CHARACTER` buffer into a heap
- * NUL-terminated C string, optionally stripping trailing ASCII spaces (`' '`).
+ * NUL-terminated C string, optionally stripping trailing ASCII spaces
+ * (`` ' ' ``).
+ *
  * @param[in] f_buf Fortran character buffer (`NULL` allowed when `f_len == 0`).
  * @param[in] f_len Byte length of `f_buf`.
- * @param[in] trim_trailing_spaces Non-zero to strip trailing `' '` characters.
+ * @param[in] trim_trailing_spaces Non-zero to strip trailing `` ' ' ``
+ * characters.
  * @param[out] out_cstr Receives newly allocated NUL-terminated C string.
  * @return `FAH_OK` on success, `FAH_ERR_INVAL` if `out_cstr == NULL`,
  * `FAH_ERR_INVALID_SLICE` if `f_buf == NULL` with `f_len > 0`, or
@@ -33,7 +36,9 @@ FAH_NO_DISCARD FAH_API fah_error_code_t fah_fstr_to_cstr(
 
 /**
  * @brief Copy `src_len` bytes from C into a Fortran `CHARACTER` or byte buffer
- * of capacity `f_cap`, optionally padding trailing unused capacity with `' '`.
+ * of capacity `f_cap`, optionally padding trailing unused capacity with
+ * `` ' ' ``.
+ *
  * @param[in] src Source C byte/string buffer (`NULL` allowed when
  * `src_len == 0`).
  * @param[in] src_len Exact byte length to copy.
@@ -41,7 +46,8 @@ FAH_NO_DISCARD FAH_API fah_error_code_t fah_fstr_to_cstr(
  * `f_cap == 0`).
  * @param[in] f_cap Byte capacity of `f_buf`.
  * @param[out] out_actual_len Optional pointer receiving full `src_len`.
- * @param[in] space_pad Non-zero to pad `f_buf[src_len .. f_cap-1]` with `' '`.
+ * @param[in] space_pad Non-zero to pad `f_buf[src_len .. f_cap-1]` with
+ * `` ' ' ``.
  * @return `FAH_OK` if `src_len <= f_cap`, `FAH_ERR_INVALID_SLICE` on NULL slice
  * with positive length, or `FAH_ERR_BUF_TOO_SMALL` when truncated.
  */

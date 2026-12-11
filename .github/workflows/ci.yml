@@ -1,79 +1,182 @@
+# ==============================================================================
+# @file .github/workflows/ci.yml
+# @brief Standalone Continuous Integration, 12-Era Multi-OS Testing, 100% Doc &
+#        Branch Coverage Gates, ASan/UBSan Memory Checks, and Multi-Platform
+#        GitHub Releases for fortran-abstract-http.
+# ==============================================================================
+
 name: CI
 
 on:
   push:
-    branches: ["main", "master"]
-    tags: ["v*"]
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
   pull_request:
-    branches: ["main", "master"]
+    branches:
+      - main
+      - master
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag name (e.g. v0.1.0) for manual release packaging dry-run"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   format-and-lint:
-    name: Format, Dialect, Docs & Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    name: Format, Dialect, Docs, Static Analysis & FFI Drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - name: Checkout fortran-abstract-http
         uses: actions/checkout@v7
         with:
           path: fortran-abstract-http
 
-      - name: Checkout c-abstract-http
+      - name: Checkout upstream c-abstract-http
         uses: actions/checkout@v7
         with:
           repository: SamuelMarks/c-abstract-http
           path: c-abstract-http
 
-      - name: Checkout cdd-c
+      - name: Checkout upstream cdd-c
         uses: actions/checkout@v7
         with:
           repository: SamuelMarks/cdd-c
           path: cdd-c
 
-      - name: Install tools
+      - name: Install lint, static-analysis & documentation tools
         run: |
-          DEBIAN_FRONTEND=noninteractive sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
-            cmake doxygen graphviz gcc gfortran python3 python3-venv
-          python3 -m venv "${RUNNER_TEMP}/fmt-venv"
-          "${RUNNER_TEMP}/fmt-venv/bin/pip" install --quiet clang-format
-          echo "${RUNNER_TEMP}/fmt-venv/bin" >> "${GITHUB_PATH}"
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cmake ninja-build doxygen graphviz cppcheck gcc gfortran \
+            python3 python3-venv python3-yaml shellcheck yamllint curl ca-certificates
+          python3 -m venv "${RUNNER_TEMP}/lint-venv"
+          "${RUNNER_TEMP}/lint-venv/bin/pip" install --quiet --disable-pip-version-check \
+            clang-format ruff
+          echo "${RUNNER_TEMP}/lint-venv/bin" >> "${GITHUB_PATH}"
+          act_dir="${RUNNER_TEMP}/actionlint-bin"
+          mkdir -p "${act_dir}"
+          act_url="https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash"
+          bash <(curl -fsSL "${act_url}") latest "${act_dir}"
+          echo "${act_dir}" >> "${GITHUB_PATH}"
 
-      - name: Check C89 formatting (clang-format)
-        working-directory: fortran-abstract-http
-        run: make fmt-check
-
-      - name: Check all 12 FORTRAN / Fortran dialects & F-III preprocessor
+      - name: Verify git hygiene, YAML, Actions, ShellCheck, Ruff & Markdown docs
         working-directory: fortran-abstract-http
         run: |
+          set -euo pipefail
+          EMPTY_TREE="$(git hash-object -t tree /dev/null)"
+          git diff --check "${EMPTY_TREE}" HEAD
+          actionlint -color .github/workflows/*.yml
+          yamllint -d "{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}" \
+            .github/workflows/ .pre-commit-config.yaml
+          shellcheck --severity=warning scripts/*.sh
+          ruff format --no-cache --check --line-length 120 tools/*.py
+          ruff check --no-cache --target-version py39 --select E,F,W,I,B,UP,D \
+            --ignore D203,D213 --line-length 120 tools/*.py
+          python3 -B -m py_compile tools/*.py
+          python3 -B - <<'PY'
+          import os, re, sys
+
+          BADGE = (
+              "[![CI](https://github.com/SamuelMarks/fortran-abstract-http/actions/workflows/ci.yml/badge.svg)]"
+              "(https://github.com/SamuelMarks/fortran-abstract-http/actions/workflows/ci.yml)"
+          )
+
+          def gh_slug(text):
+              s = re.sub(r"`", "", text.strip())
+              s = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", s).lower()
+              s = re.sub(r"[^\w\s-]", "", s)
+              return re.sub(r"\s", "-", s)
+
+          errors = []
+          for fname in ("README.md", "ARCHITECTURE.md", "USAGE.md"):
+              with open(fname, "r", encoding="utf-8") as fh:
+                  text = fh.read()
+              if fname == "README.md" and BADGE not in text:
+                  errors.append("README.md: missing required CI workflow badge")
+              lines = text.splitlines()
+              slugs = set()
+              counts = {}
+              in_code = False
+              for line in lines:
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if not in_code:
+                      m = re.match(r"^#{1,6}\s+(.+)$", line)
+                      if m:
+                          base = gh_slug(m.group(1))
+                          cnt = counts.get(base, 0)
+                          slugs.add(base if cnt == 0 else f"{base}-{cnt}")
+                          counts[base] = cnt + 1
+              if in_code:
+                  errors.append(f"{fname}: unclosed fenced code block")
+              in_code = False
+              for idx, line in enumerate(lines, 1):
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if in_code:
+                      continue
+                  for m in re.finditer(r"!?\[([^\]]*)\]\(([^)]+)\)", line):
+                      target = m.group(2).strip()
+                      if target.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      if target.startswith("#"):
+                          if target[1:] not in slugs:
+                              errors.append(f"{fname}:{idx}: broken anchor {target}")
+                      else:
+                          path_part = target.partition("#")[0]
+                          if not os.path.exists(path_part):
+                              errors.append(f"{fname}:{idx}: missing path {target}")
+          if errors:
+              for err in errors:
+                  print(f"MARKDOWN ERROR: {err}", file=sys.stderr)
+              sys.exit(1)
+          print("[OK] Markdown documentation links, anchors, CI badge, and code fences verified.")
+          PY
+
+      - name: Check C89 formatting, Cppcheck, 12-era dialects, F-III preproc, 100% docs & panic ban
+        working-directory: fortran-abstract-http
+        run: |
+          set -euo pipefail
+          make fmt-check
+          make cppcheck
           make dialect-check
-          python3 tools/fah_f3_preproc.py --check src/legacy/fah_f60.f
+          make doc-check
+          python3 -B tools/fah_lint.py --check-all
 
-      - name: Check 100% C89 Doxygen & Fortran documentation coverage
-        working-directory: fortran-abstract-http
-        run: make doc-check
-
-      - name: Check panic/unwrap ban & error-enum discipline
-        working-directory: fortran-abstract-http
-        run: python3 tools/fah_lint.py --check-all
-
-      - name: Build cdd-c CLI & verify deterministic FFI regeneration
+      - name: Build upstream cdd-c CLI & verify deterministic FFI regeneration
         working-directory: fortran-abstract-http
         run: |
-          cmake -S ../cdd-c -B ../cdd-c/build \
-            -DCMAKE_BUILD_TYPE=Debug \
+          set -euo pipefail
+          cmake -S ../cdd-c -B ../cdd-c/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_FLAGS="-Wno-error=restrict -Wno-error=stringop-overread -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
             -DBUILD_TESTING=OFF \
             -DC_CDD_BUILD_TESTS=OFF \
             -DCDD_DEPS=FETCHCONTENT
-          cmake --build ../cdd-c/build -j
+          cmake --build ../cdd-c/build --target cdd-c --parallel
           CDD_BIN="$(find ../cdd-c/build -type f -name 'cdd-c' -perm -111 | head -n 1)"
           test -n "${CDD_BIN}"
-          CDD_C_BIN="${CDD_BIN}" sh scripts/regen-ffi.sh
+          CDD_C_BIN="${CDD_BIN}" sh scripts/regen-ffi.sh --check
           git diff --exit-code generated/
 
   build-and-test:
@@ -85,12 +188,12 @@ jobs:
       matrix:
         include:
           - name: Linux GCC + gfortran
-            os: ubuntu-latest
+            os: ubuntu-24.04
             cc: gcc
             fc: gfortran
             extra_cmake: ""
-          - name: Linux Clang + gfortran
-            os: ubuntu-latest
+          - name: Linux Clang + gfortran (Raw Sockets)
+            os: ubuntu-24.04
             cc: clang
             fc: gfortran
             extra_cmake: "-DC_ABSTRACT_HTTP_USE_RAW_SOCKETS=ON"
@@ -99,7 +202,7 @@ jobs:
             cc: clang
             fc: gfortran
             extra_cmake: ""
-          - name: macOS GCC + gfortran
+          - name: macOS GCC + gfortran (Raw Sockets)
             os: macos-latest
             cc: gcc-14
             fc: gfortran
@@ -110,7 +213,7 @@ jobs:
         with:
           path: fortran-abstract-http
 
-      - name: Checkout c-abstract-http
+      - name: Checkout upstream c-abstract-http
         uses: actions/checkout@v7
         with:
           repository: SamuelMarks/c-abstract-http
@@ -119,25 +222,32 @@ jobs:
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
-          DEBIAN_FRONTEND=noninteractive sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
-            cmake gcc clang gfortran libcurl4-openssl-dev
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cmake ninja-build gcc clang gfortran libcurl4-openssl-dev
 
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          MATRIX_CC: ${{ matrix.cc }}
         run: |
-          if ! command -v gfortran >/dev/null 2>&1 || [ "${{ matrix.cc }}" = "gcc-14" ]; then
+          set -euo pipefail
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          if ! command -v gfortran >/dev/null 2>&1 || [ "${MATRIX_CC}" = "gcc-14" ]; then
             brew list gcc >/dev/null 2>&1 || brew install gcc
           fi
 
-      - name: Configure CMake
+      - name: Configure, build all 12 Fortran layers + C89 bridge & run 14 CTest suites
         working-directory: fortran-abstract-http
+        env:
+          C_BIN: ${{ matrix.cc }}
+          FC_BIN: ${{ matrix.fc }}
+          EXTRA_CMAKE: ${{ matrix.extra_cmake }}
         run: |
-          C_BIN="${{ matrix.cc }}"
-          FC_BIN="${{ matrix.fc }}"
+          set -euo pipefail
           if [ "${RUNNER_OS}" = "macOS" ] && [ "${C_BIN}" = "gcc-14" ]; then
             for v in 16 15 14 13; do
               if command -v "gcc-${v}" >/dev/null 2>&1 && command -v "gfortran-${v}" >/dev/null 2>&1; then
@@ -147,25 +257,23 @@ jobs:
               fi
             done
           fi
-          cmake -S . -B build \
+          EXTRA_ARGS=()
+          if [ -n "${EXTRA_CMAKE}" ]; then
+            read -r -a EXTRA_ARGS <<< "${EXTRA_CMAKE}"
+          fi
+          cmake -S . -B build -G Ninja \
             -DCMAKE_C_COMPILER="${C_BIN}" \
             -DCMAKE_Fortran_COMPILER="${FC_BIN}" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DBUILD_TESTING=ON \
             -DFAH_BUILD_TESTING=ON \
-            ${{ matrix.extra_cmake }}
-
-      - name: Build all 12 Fortran layers & C89 FFI bridge
-        working-directory: fortran-abstract-http
-        run: cmake --build build -j
-
-      - name: Run 14 CTest suites
-        working-directory: fortran-abstract-http
-        run: ctest --test-dir build --output-on-failure
+            ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
 
   coverage:
-    name: 100% C89 & Fortran Coverage
-    runs-on: ubuntu-latest
+    name: 100% C89 & 12-Era Fortran Coverage
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout fortran-abstract-http
@@ -173,7 +281,7 @@ jobs:
         with:
           path: fortran-abstract-http
 
-      - name: Checkout c-abstract-http
+      - name: Checkout upstream c-abstract-http
         uses: actions/checkout@v7
         with:
           repository: SamuelMarks/c-abstract-http
@@ -181,17 +289,20 @@ jobs:
 
       - name: Install dependencies
         run: |
-          DEBIAN_FRONTEND=noninteractive sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
             cmake gcc gfortran python3
 
-      - name: Run unified gcov 100% line, function & branch coverage gate
+      - name: Run unified gcov 100.0% line, function & branch coverage gate
         working-directory: fortran-abstract-http
-        run: sh scripts/run-coverage.sh build-coverage
+        run: |
+          set -euo pipefail
+          sh scripts/run-coverage.sh build-coverage
 
   sanitizers:
     name: ASan + UBSan Memory Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout fortran-abstract-http
@@ -199,7 +310,7 @@ jobs:
         with:
           path: fortran-abstract-http
 
-      - name: Checkout c-abstract-http
+      - name: Checkout upstream c-abstract-http
         uses: actions/checkout@v7
         with:
           repository: SamuelMarks/c-abstract-http
@@ -207,14 +318,16 @@ jobs:
 
       - name: Install dependencies
         run: |
-          DEBIAN_FRONTEND=noninteractive sudo apt-get update
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y \
-            cmake gcc gfortran
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cmake ninja-build gcc gfortran
 
       - name: Configure & build with ASan + UBSan
         working-directory: fortran-abstract-http
         run: |
-          cmake -S . -B build-asan \
+          set -euo pipefail
+          cmake -S . -B build-asan -G Ninja \
             -DCMAKE_C_COMPILER=gcc \
             -DCMAKE_Fortran_COMPILER=gfortran \
             -DCMAKE_BUILD_TYPE=Debug \
@@ -222,11 +335,184 @@ jobs:
             -DFAH_BUILD_TESTING=ON \
             -DFAH_USE_ASAN=ON \
             -DC_ABSTRACT_HTTP_USE_RAW_SOCKETS=ON
-          cmake --build build-asan -j
+          cmake --build build-asan --parallel
 
-      - name: Run CTest under ASan + UBSan
+      - name: Run 14 CTest suites under ASan + UBSan
         working-directory: fortran-abstract-http
         env:
           ASAN_OPTIONS: detect_leaks=0:allocator_may_return_null=1:halt_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: ctest --test-dir build-asan --output-on-failure
+        run: |
+          set -euo pipefail
+          ctest --test-dir build-asan --output-on-failure
+
+  package-release:
+    name: Package Release (${{ matrix.os_name }}-${{ matrix.arch }})
+    needs:
+      - format-and-lint
+      - build-and-test
+      - coverage
+      - sanitizers
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: linux
+            arch: x86_64
+            runner: ubuntu-24.04
+          - os_name: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - os_name: macos
+            arch: arm64
+            runner: macos-latest
+    steps:
+      - name: Checkout fortran-abstract-http
+        uses: actions/checkout@v7
+        with:
+          path: fortran-abstract-http
+
+      - name: Checkout upstream c-abstract-http
+        uses: actions/checkout@v7
+        with:
+          repository: SamuelMarks/c-abstract-http
+          path: c-abstract-http
+
+      - name: Resolve release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${INPUT_TAG}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install Linux release build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential gcc gfortran cmake ninja-build libcurl4-openssl-dev
+
+      - name: Install macOS release build dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          brew list gcc >/dev/null 2>&1 || brew install gcc
+          brew list cmake >/dev/null 2>&1 || brew install cmake
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: Build & stage SDK archive (12 dialect libs + C89 bridge + .mod/.smod + headers)
+        working-directory: fortran-abstract-http
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OS_NAME: ${{ matrix.os_name }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          PKG_NAME="fortran-abstract-http-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          STAGE_ROOT="${PWD}/dist/${PKG_NAME}"
+          mkdir -p "${STAGE_ROOT}/lib" "${STAGE_ROOT}/include" "${STAGE_ROOT}/mod" "${STAGE_ROOT}/generated"
+          mkdir -p "${PWD}/dist/out"
+
+          cmake -S . -B build-rel -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF \
+            -DFAH_BUILD_TESTING=OFF
+          cmake --build build-rel --parallel
+
+          cp build-rel/src/libfah_*.a "${STAGE_ROOT}/lib/"
+          if [ -f build-rel/c-abstract-http/libc-abstract-http.a ]; then
+            cp build-rel/c-abstract-http/libc-abstract-http.a "${STAGE_ROOT}/lib/"
+          fi
+          cp build-rel/mod/*.mod "${STAGE_ROOT}/mod/"
+          find build-rel/mod -name '*.smod' -exec cp {} "${STAGE_ROOT}/mod/" \;
+          cp -R include/* "${STAGE_ROOT}/include/"
+          cp -R generated/* "${STAGE_ROOT}/generated/"
+          cp fpm.toml README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/"
+
+          tar -C dist -czf "dist/out/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          (
+            cd dist/out
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256"
+            else
+              shasum -a 256 "${PKG_NAME}.tar.gz" > "${PKG_NAME}.tar.gz.sha256"
+            fi
+          )
+
+      - name: Upload staged release artifacts (${{ matrix.os_name }}-${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: fortran-abstract-http/dist/out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs:
+      - package-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tag for clean source tarball
+        uses: actions/checkout@v7
+
+      - name: Download all platform release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate clean source tarball, verify checksums & write SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          git archive --format=tar.gz \
+            --prefix="fortran-abstract-http-${TAG}-src/" \
+            -o "release-assets/fortran-abstract-http-${TAG}-src.tar.gz" HEAD
+          (
+            cd release-assets
+            sha256sum "fortran-abstract-http-${TAG}-src.tar.gz" > "fortran-abstract-http-${TAG}-src.tar.gz.sha256"
+            sha256sum -c ./*.sha256
+            rm -f SHA256SUMS.txt
+            for asset in *; do
+              case "${asset}" in
+                *.sha256|SHA256SUMS.txt) continue ;;
+              esac
+              if [ -f "${asset}" ]; then
+                sha256sum "${asset}" >> SHA256SUMS.txt
+              fi
+            done
+            sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Publish release assets to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "fortran-abstract-http ${{ github.ref_name }}"
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/fortran-abstract-http-*
+            release-assets/*.sha256
+            release-assets/SHA256SUMS.txt
